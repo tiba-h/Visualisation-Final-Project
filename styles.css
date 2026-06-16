@@ -193,3 +193,24 @@ h1 { margin: 0 0 8px; }
     opacity: 0.3;
     cursor: not-allowed;
 }
+
+.location-buttons {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin: 12px 0;
+}
+
+.location-buttons button {
+    padding: 6px 12px;
+    border: 1px solid #94a3b8;
+    border-radius: 999px;
+    background: white;
+    cursor: pointer;
+}
+
+.location-buttons button.active {
+    background: #2563eb;
+    color: white;
+    border-color: #2563eb;
+}

@@ -1,241 +1,819 @@
-const files = {
-  byLocation: "vis3_data - Wohnkosten nach Hochschulstandort.csv",
-  byHousingType: "vis3_data - Wohnkosten Wohnart.csv",
-  austriaGeoJson: "https://raw.githubusercontent.com/ginseng666/GeoJSON-TopoJSON-Austria/master/2021/simplified-95/laender_95_geo.json"
+// 1. CONFIG
+
+// =====================================================
+
+
+const YEARS = [2015, 2019, 2023, 2025];
+
+
+const FILES = {
+
+    geoJson: "https://raw.githubusercontent.com/ginseng666/GeoJSON-TopoJSON-Austria/master/2021/simplified-99.5/laender_995_geo.json",
+
+    costsByCity: "data/vis3_data - Wohnkosten nach Hochschulstandort.csv",
+
+    costsByState: "data/vis3_data - Wohnkosten per Bundesland.csv",
+
+    wohnartByYear: {
+
+        2015: "data/vis3_data - Wohnart 2015.csv",
+
+        2019: "data/vis3_data - Wohnart 2019.csv",
+
+        2023: "data/vis3_data - Wohnart 2023.csv",
+
+        2025: "data/vis3_data - Wohnart 2025.csv"
+
+    }
+
 };
 
-const cities = [
-  { city: "Wien", bundesland: "Wien", lon: 16.3738, lat: 48.2082 },
-  { city: "Graz", bundesland: "Steiermark", lon: 15.4395, lat: 47.0707 },
-  { city: "Salzburg", bundesland: "Salzburg", lon: 13.0550, lat: 47.8095 },
-  { city: "Linz", bundesland: "Oberösterreich", lon: 14.2858, lat: 48.3069 },
-  { city: "Innsbruck", bundesland: "Tirol", lon: 11.4041, lat: 47.2692 },
-  { city: "Klagenfurt", bundesland: "Kärnten", lon: 14.3053, lat: 46.6247 },
-  { city: "Leoben", bundesland: "Steiermark", lon: 15.0914, lat: 47.3765 }
+
+// Your data uses cities/locations. This maps each location to a Bundesland.
+
+const LOCATION_TO_STATE = {
+
+    "Wien": "Wien",
+
+    "Graz": "Steiermark",
+
+    "Salzburg": "Salzburg",
+
+    "Linz": "Oberösterreich",
+
+    "Innsbruck": "Tirol",
+
+    "Innbruck": "Tirol", // supports your typo
+
+    "Klagenfurt": "Kärnten",
+
+    "Leoben": "Steiermark",
+
+    "Kleinere HS-Standorte": "Kleinere HS-Standorte"
+
+};
+
+
+const CITY_COORDS = {
+
+    "Wien": [16.3738, 48.2082],
+
+    "Graz": [15.4395, 47.0707],
+
+    "Salzburg": [13.0550, 47.8095],
+
+    "Linz": [14.2858, 48.3069],
+
+    "Innsbruck": [11.4041, 47.2692],
+
+    "Innbruck": [11.4041, 47.2692],
+
+    "Klagenfurt": [14.3050, 46.6365],
+
+    "Leoben": [15.0916, 47.3765]
+
+};
+
+
+const STATE_NAME_FIXES = {
+
+    "Upper Austria": "Oberösterreich",
+
+    "Lower Austria": "Niederösterreich",
+
+    "Vienna": "Wien",
+
+    "Styria": "Steiermark",
+
+    "Carinthia": "Kärnten",
+
+    "Tyrol": "Tirol",
+
+    "Vorarlberg": "Vorarlberg",
+
+    "Salzburg": "Salzburg",
+
+    "Burgenland": "Burgenland",
+
+    "Oberoesterreich": "Oberösterreich",
+
+    "Niederoesterreich": "Niederösterreich",
+
+    "Kaernten": "Kärnten"
+
+};
+
+
+const PAGES = [
+
+    {title: "Austria and Student Housing", text: "Text block", render: renderIntroMap, showYear: false},
+
+    {title: "Housing Costs by Bundesland", text: "Text block", render: renderChoroplethPage, showYear: true},
+
+    {title: "Housing Type Detail View", text: "Text block", render: renderMapBarPage, showYear: true},
+
+    {title: "Income Line Chart", text: "Text block", render: renderPlaceholder, showYear: false},
+
+    {title: "Housing Line Chart", text: "Text block", render: renderPlaceholder, showYear: false},
+
+    {title: "Income and Housing Combined", text: "Text block", render: renderPlaceholder, showYear: false}
+
 ];
 
-const pages = [
-  { title: "Austria: where are the university locations?", text: "Text block", render: renderIntroMap },
-  { title: "Housing costs by university location", text: "Text block", render: renderHousingMap },
-  { title: "Housing costs by type of accommodation", text: "Text block", render: renderLinkedMapAndBar },
-  { title: "Income trend", text: "Text block", render: renderPlaceholder },
-  { title: "Housing trend", text: "Text block", render: renderPlaceholder },
-  { title: "Income and housing combined", text: "Text block", render: renderPlaceholder }
-];
 
-const state = { page: 0, year: 2025, selectedBundesland: "Wien", geo: null, locationRows: [], typeRows: [] };
+// =====================================================
 
-const titleEl = d3.select("#page-title");
-const narrativeEl = d3.select("#narrative");
-const controlsEl = d3.select("#controls");
-const visEl = d3.select("#vis");
+// 2. GLOBAL STATE
+
+// =====================================================
+
+
+let currentPage = 0;
+
+let selectedYear = 2025;
+
+let selectedLocation = "Wien";
+
+let DATA = {};
+
+
+const vis = d3.select("#vis");
+
 const tooltip = d3.select("#tooltip");
 
-d3.select("#step-total").text(pages.length);
-d3.select("#backBtn").on("click", () => { state.page--; render(); });
-d3.select("#nextBtn").on("click", () => { state.page++; render(); });
 
-init();
+// =====================================================
 
-async function init() {
-  try {
-    const [geo, locationRows, typeRows] = await Promise.all([
-      d3.json(files.austriaGeoJson),
-      d3.csv(files.byLocation, normalizeLocationRow),
-      d3.csv(files.byHousingType, normalizeTypeRow)
-    ]);
-    state.geo = geo;
-    state.locationRows = locationRows.filter(d => d.value != null && d.city);
-    state.typeRows = typeRows.filter(d => d.value != null && d.city && d.type);
-    const years = [...new Set(state.locationRows.map(d => d.year).filter(Boolean))].sort(d3.ascending);
-    state.year = years.includes(2025) ? 2025 : (years.at(-1) || 2025);
-  } catch (err) {
+// 3. DATA LOADING
+
+// =====================================================
+
+
+Promise.all([
+
+    d3.json(FILES.geoJson),
+
+    d3.csv(FILES.costsByCity, parseWideYearRow),
+
+    d3.csv(FILES.costsByState, parseWideYearRow),
+
+    ...YEARS.map(year => d3.csv(FILES.wohnartByYear[year], row => parseWohnartRow(row, year)))
+
+]).then(([geoJson, costsByCity, costsByState, ...wohnartTables]) => {
+
+    DATA.geoJson = geoJson;
+
+    DATA.costsByCity = costsByCity;
+
+    DATA.costsByState = costsByState;
+
+    DATA.wohnartByYear = Object.fromEntries(YEARS.map((year, i) => [year, wohnartTables[i]]));
+
+    initUI();
+
+    renderPage();
+
+}).catch(err => {
+
     console.error(err);
-    visEl.html(`<p class="placeholder">Could not load data. Make sure the two CSV files are in the same folder as index.html.<br>${err.message}</p>`);
-  }
-  render();
+
+    vis.html(`<p class="placeholder">Could not load data. Check CSV filenames and run with a local server.</p>`);
+
+});
+
+
+function parseWideYearRow(row) {
+
+    const location = row[""].trim();
+
+    return {
+
+        location,
+
+        state: LOCATION_TO_STATE[location] ?? location,
+
+        values: Object.fromEntries(YEARS.map(year => [year, +row[year]]))
+
+    };
+
 }
 
-function render() {
-  const page = pages[state.page];
-  titleEl.text(page.title);
-  narrativeEl.text(page.text);
-  controlsEl.html("");
-  visEl.html("");
-  d3.select("#step-current").text(state.page + 1);
-  d3.select("#backBtn").property("disabled", state.page === 0);
-  d3.select("#nextBtn").property("disabled", state.page === pages.length - 1);
-  if (!state.geo) return;
-  page.render();
+
+function parseWohnartRow(row, year) {
+
+    const location = row[""].trim();
+
+    return {
+
+        location,
+
+        state: LOCATION_TO_STATE[location] ?? location,
+
+        year,
+
+        wohnheim: +row["Wohnheim"],
+
+        wg: +row["WG"],
+
+        einzelhaushalt: +row["Einzelhaushalt"],
+
+        partner: +row["Haushalt mit Partner*in"],
+
+        average: +row["durchschnittl. Kosten"]
+
+    };
+
 }
+
+
+// =====================================================
+
+// 4. UI / PAGE NAVIGATION
+
+// =====================================================
+
+
+function initUI() {
+
+    d3.select("#nextBtn").on("click", () => {
+
+        currentPage = Math.min(currentPage + 1, PAGES.length - 1);
+
+        renderPage();
+
+    });
+
+
+    d3.select("#backBtn").on("click", () => {
+
+        currentPage = Math.max(currentPage - 1, 0);
+
+        renderPage();
+
+    });
+
+
+    d3.select("#yearSlider").on("input", event => {
+
+        selectedYear = YEARS[+event.target.value];
+
+        d3.select("#yearLabel").text(selectedYear);
+
+        renderPage();
+
+    });
+
+}
+
+
+function renderPage() {
+
+    const page = PAGES[currentPage];
+
+    d3.select("#pageTitle").text(page.title);
+
+    d3.select("#pageText").text(page.text);
+
+    d3.select("#pageIndicator").text(`Page ${currentPage + 1} / ${PAGES.length}`);
+
+    d3.select("#backBtn").property("disabled", currentPage === 0);
+
+    d3.select("#nextBtn").property("disabled", currentPage === PAGES.length - 1);
+
+    d3.select("#yearControls").classed("hidden", !page.showYear);
+
+    d3.select("#yearLabel").text(selectedYear);
+
+    d3.select("#yearSlider").property("value", YEARS.indexOf(selectedYear));
+
+
+    tooltip.classed("hidden", true);
+
+    vis.html("");
+
+    page.render();
+
+}
+
+
+// =====================================================
+
+// 5. SHARED MAP HELPERS
+
+// =====================================================
+
+
+function getStateName(feature) {
+
+    const p = feature.properties || {};
+
+    const raw = p.name || p.NAME || p.Name || p.iso || p.Bundesland || p.NAME_1 || p.lau_name || p.name_de;
+
+    return STATE_NAME_FIXES[raw] || raw;
+
+}
+
+
+function createMapSvg(container, width = 680, height = 520) {
+
+    const svg = container.append("svg")
+
+        .attr("viewBox", `0 0 ${width} ${height}`)
+
+        .attr("width", "100%")
+
+        .attr("height", height);
+
+
+    const projection = d3.geoMercator().fitSize([width, height], DATA.geoJson);
+
+    const path = d3.geoPath(projection);
+
+    return {svg, projection, path, width, height};
+
+}
+
+
+function getStateCostMap() {
+
+// For states with several locations, this averages them. Example: Steiermark = Graz + Leoben.
+
+    const grouped = d3.rollups(
+        DATA.costsByState.filter(d => d.state !== "Kleinere HS-Standorte"),
+
+        rows => d3.mean(rows, d => d.values[selectedYear]),
+
+        d => d.state
+    );
+
+    return new Map(grouped);
+
+}
+
+
+function showTooltip(event, html) {
+
+    tooltip
+
+        .html(html)
+
+        .style("left", `${event.clientX + 14}px`)
+
+        .style("top", `${event.clientY + 14}px`)
+
+        .classed("hidden", false);
+
+}
+
+
+function hideTooltip() {
+
+    tooltip.classed("hidden", true);
+
+}
+
+
+function drawCities(svg, projection) {
+
+    const cities = DATA.costsByCity.filter(d => CITY_COORDS[d.location]);
+
+
+    svg.selectAll("circle.city-dot")
+
+        .data(cities)
+
+        .join("circle")
+
+        .attr("class", "city-dot")
+
+        .attr("r", 4.5)
+
+        .attr("cx", d => projection(CITY_COORDS[d.location])[0])
+
+        .attr("cy", d => projection(CITY_COORDS[d.location])[1]);
+
+
+    svg.selectAll("text.city-label")
+
+        .data(cities)
+
+        .join("text")
+
+        .attr("class", "city-label")
+
+        .attr("x", d => projection(CITY_COORDS[d.location])[0] + 7)
+
+        .attr("y", d => projection(CITY_COORDS[d.location])[1] + 4)
+
+        .text(d => d.location === "Innbruck" ? "Innsbruck" : d.location);
+
+}
+
+
+// =====================================================
+
+// 6. PAGE 1: INTRO MAP
+
+// =====================================================
+
 
 function renderIntroMap() {
-  visEl.html(`<div class="map-wrap"><svg id="map" viewBox="0 0 760 560"></svg></div>`);
-  drawAustriaMap({ svg: d3.select("#map"), neutral: true, showTooltip: false, clickable: false });
+
+    const {svg, projection, path} = createMapSvg(vis);
+
+
+    svg.selectAll("path")
+
+        .data(DATA.geoJson.features)
+
+        .join("path")
+
+        .attr("class", "state")
+
+        .attr("d", path)
+
+        .attr("fill", "#e5e7eb");
+
+
+    drawCities(svg, projection);
+
 }
 
-function renderHousingMap() {
-  addYearSlider();
-  visEl.html(`<div class="map-wrap"><p class="help">Hover over a Bundesland to see the exact housing cost. Darker color means higher cost.</p><svg id="map" viewBox="0 0 760 560"></svg></div>`);
-  drawAustriaMap({ svg: d3.select("#map"), neutral: false, showTooltip: true, clickable: false });
+
+// =====================================================
+
+// 7. PAGE 2: CHOROPLETH MAP
+
+// =====================================================
+
+const MAP_COLOR_DOMAIN = [350, 800];
+
+
+function renderChoroplethPage() {
+
+    const {svg, projection, path, width, height} = createMapSvg(vis);
+
+    const stateCosts = getStateCostMap();
+
+    const values = Array.from(stateCosts.values());
+
+    const color = d3.scaleSequential(d3.interpolateBlues).domain(MAP_COLOR_DOMAIN);
+
+
+    svg.selectAll("path")
+
+        .data(DATA.geoJson.features)
+
+        .join("path")
+
+        .attr("class", "state")
+
+        .attr("d", path)
+
+        .attr("fill", d => {
+
+            const value = stateCosts.get(getStateName(d));
+
+            return value ? color(value) : "#f3f4f6";
+
+        })
+
+        .on("mousemove", (event, d) => {
+
+            const state = getStateName(d);
+
+            const cityRows = DATA.costsByCity.filter(row => row.state === state);
+
+            const cityHtml = cityRows.length
+
+                ? cityRows.map(row => `${row.location}: <strong>${row.values[selectedYear]}€</strong>`).join("<br>")
+
+                : "No city data";
+
+            showTooltip(event, `<strong>${state}</strong><br>${cityHtml}`);
+
+        })
+
+        .on("mouseleave", hideTooltip);
+
+
+    drawCities(svg, projection);
+
+    drawLegend(svg, color, width, height);
+
 }
 
-function renderLinkedMapAndBar() {
-  addYearSlider();
-  visEl.html(`
-    <div class="layout-two">
-      <div class="map-wrap">
-        <p class="help">Click a Bundesland with a city to update the bar chart.</p>
-        <svg id="map" viewBox="0 0 760 560"></svg>
-      </div>
-      <div class="chart-wrap">
-        <p class="panel-title" id="bar-title"></p>
-        <svg id="bar" viewBox="0 0 520 430"></svg>
-      </div>
-    </div>`);
-  drawAustriaMap({ svg: d3.select("#map"), neutral: false, showTooltip: true, clickable: true });
-  drawBarChart();
+
+function drawLegend(svg, color, width, height) {
+
+    const legendWidth = 220;
+
+    const legendHeight = 10;
+
+    const x = width - legendWidth - 30;
+
+    const y = height - 35;
+
+    const [min, max] = color.domain();
+
+
+    const defs = svg.append("defs");
+
+    const gradient = defs.append("linearGradient").attr("id", "legend-gradient");
+
+    gradient.selectAll("stop")
+
+        .data(d3.range(0, 1.01, 0.1))
+
+        .join("stop")
+
+        .attr("offset", d => `${d * 100}%`)
+
+        .attr("stop-color", d => color(min + d * (max - min)));
+
+
+    svg.append("rect")
+
+        .attr("x", x)
+
+        .attr("y", y)
+
+        .attr("width", legendWidth)
+
+        .attr("height", legendHeight)
+
+        .attr("fill", "url(#legend-gradient)");
+
+
+    svg.append("text").attr("x", x).attr("y", y + 27).text(`${Math.round(min)}€`).attr("font-size", 12);
+
+    svg.append("text").attr("x", x + legendWidth).attr("y", y + 27).attr("text-anchor", "end").text(`${Math.round(max)}€`).attr("font-size", 12);
+
 }
+
+
+// =====================================================
+
+// 8. PAGE 3: MAP + LINKED BAR CHART
+
+// =====================================================
+
+
+function renderMapBarPage() {
+
+    const layout = vis.append("div").attr("class", "map-layout");
+
+    const mapWrap = layout.append("div").attr("class", "map-wrap");
+
+    const chartWrap = layout.append("div").attr("class", "chart-wrap");
+
+
+    renderClickableMap(mapWrap, chartWrap);
+
+    renderWohnartBarChart(chartWrap, selectedLocation);
+
+}
+
+
+function renderClickableMap(mapWrap, chartWrap) {
+
+    const {svg, projection, path} = createMapSvg(mapWrap, 620, 520);
+
+    const stateCosts = getStateCostMap();
+
+    const values = Array.from(stateCosts.values());
+
+    const color = d3.scaleSequential(d3.interpolateBlues).domain(d3.extent(values));
+
+
+    svg.selectAll("path")
+
+        .data(DATA.geoJson.features)
+
+        .join("path")
+
+        .attr("class", d => {
+
+            const state = getStateName(d);
+
+            const hasData = DATA.costsByCity.some(
+                row => row.state === state
+            );
+
+            return `state ${hasData ? "clickable" : ""} ${
+
+                getStateName(d) === LOCATION_TO_STATE[selectedLocation]
+
+                    ? "selected"
+
+                    : ""
+
+            }`;
+
+        })
+
+        .attr("d", path)
+
+        .attr("fill", d => {
+
+            const value = stateCosts.get(getStateName(d));
+
+            return value ? color(value) : "#f3f4f6";
+
+        })
+
+        .on("mousemove", (event, d) => {
+
+            const state = getStateName(d);
+
+            const cityRows = DATA.costsByCity.filter(row => row.state === state);
+
+            const cityHtml = cityRows.length
+
+                ? cityRows.map(row => `${row.location}: <strong>${row.values[selectedYear]}€</strong>`).join("<br>")
+
+                : "No city data";
+
+            const clickText = cityRows.length
+
+                ? "<br><em>Click for Wohnart chart</em>"
+
+                : "";
+
+            showTooltip(event, `<strong>${state}</strong><br>${cityHtml}${clickText}`);
+
+        })
+
+        .on("mouseleave", hideTooltip)
+
+        .on("click", (event, d) => {
+
+            const state = getStateName(d);
+
+            const rows = DATA.wohnartByYear[selectedYear].filter(row => row.state === state);
+
+            if (!rows.length) return;
+
+            selectedLocation = rows[0].location;
+
+            renderPage();
+
+        });
+
+
+    drawCities(svg, projection);
+
+    svg.selectAll(".state.selected").raise();
+
+    svg.selectAll(".city-dot, .city-label").raise();
+
+}
+
+
+function renderWohnartBarChart(container, location) {
+
+    container.html("");
+
+
+    const row = DATA.wohnartByYear[selectedYear].find(d => d.location === location)
+
+        || DATA.wohnartByYear[selectedYear][0];
+
+
+    const data = [
+
+        {type: "Wohnheim", value: row.wohnheim},
+
+        {type: "WG", value: row.wg},
+
+        {type: "Einzelhaushalt", value: row.einzelhaushalt},
+
+        {type: "Haushalt mit Partner*in", value: row.partner}
+
+    ];
+
+
+    container.append("div")
+
+        .attr("class", "chart-title")
+
+        .text(`${row.location}: Wohnkosten nach Wohnart (${selectedYear})`);
+
+
+    const width = 420;
+
+    const height = 390;
+
+    const margin = {top: 20, right: 20, bottom: 90, left: 55};
+
+
+    const svg = container.append("svg")
+
+        .attr("viewBox", `0 0 ${width} ${height}`)
+
+        .attr("width", "100%")
+
+        .attr("height", height);
+
+
+    const x = d3.scaleBand()
+
+        .domain(data.map(d => d.type))
+
+        .range([margin.left, width - margin.right])
+
+        .padding(0.25);
+
+
+    const y = d3.scaleLinear()
+
+        .domain([0, 700])
+
+        .nice()
+
+        .range([height - margin.bottom, margin.top]);
+
+
+    svg.append("g")
+
+        .attr("class", "axis")
+
+        .attr("transform", `translate(0,${height - margin.bottom})`)
+
+        .call(d3.axisBottom(x))
+
+        .selectAll("text")
+
+        .attr("transform", "rotate(-28)")
+
+        .style("text-anchor", "end");
+
+
+    svg.append("g")
+
+        .attr("class", "axis")
+
+        .attr("transform", `translate(${margin.left},0)`)
+
+        .call(d3.axisLeft(y).ticks(5).tickFormat(d => `${d}€`));
+
+
+    svg.selectAll("rect")
+
+        .data(data)
+
+        .join("rect")
+
+        .attr("x", d => x(d.type))
+
+        .attr("y", d => y(d.value))
+
+        .attr("width", x.bandwidth())
+
+        .attr("height", d => y(0) - y(d.value))
+
+        .attr("fill", "#3b82f6")
+
+        .on("mousemove", (event, d) => showTooltip(event, `${d.type}: <strong>${d.value}€</strong>`))
+
+        .on("mouseleave", hideTooltip);
+
+
+    svg.selectAll("text.value")
+
+        .data(data)
+
+        .join("text")
+
+        .attr("class", "value")
+
+        .attr("x", d => x(d.type) + x.bandwidth() / 2)
+
+        .attr("y", d => y(d.value) - 6)
+
+        .attr("text-anchor", "middle")
+
+        .attr("font-size", 12)
+
+        .text(d => `${d.value}€`);
+
+}
+
+
+// =====================================================
+
+// 9. PLACEHOLDERS FOR PAGES 4-6
+
+// =====================================================
+
 
 function renderPlaceholder() {
-  visEl.html(`<div class="placeholder">Visualization placeholder</div>`);
-}
 
-function addYearSlider() {
-  const years = [...new Set(state.locationRows.map(d => d.year).filter(Boolean))].sort(d3.ascending);
-  if (!years.length) return;
-  const wrap = controlsEl.append("label").text("Year: ");
-  wrap.append("strong").attr("id", "year-label").text(state.year);
-  controlsEl.append("input")
-    .attr("type", "range")
-    .attr("min", 0)
-    .attr("max", years.length - 1)
-    .attr("step", 1)
-    .attr("value", Math.max(0, years.indexOf(state.year)))
-    .on("input", function() {
-      state.year = years[this.value];
-      d3.select("#year-label").text(state.year);
-      pages[state.page].render();
-    });
-}
+    vis.append("div")
 
-function drawAustriaMap({ svg, neutral, showTooltip, clickable }) {
-  const width = 760, height = 560;
-  const projection = d3.geoMercator().fitSize([width, height], state.geo);
-  const path = d3.geoPath(projection);
-  const values = valuesByBundesland();
-  const max = d3.max([...values.values()]) || 1;
-  const color = neutral ? () => "#d8d1c2" : d3.scaleSequential([0, max], d3.interpolateYlOrBr);
-  const clickableStates = new Set(cities.map(d => d.bundesland));
+        .attr("class", "placeholder")
 
-  svg.selectAll("path")
-    .data(state.geo.features)
-    .join("path")
-    .attr("class", d => `state ${clickable && clickableStates.has(featureName(d)) ? "clickable" : ""} ${featureName(d) === state.selectedBundesland ? "selected" : ""}`)
-    .attr("d", path)
-    .attr("fill", d => color(values.get(featureName(d)) || 0))
-    .on("mousemove", (event, d) => {
-      if (!showTooltip) return;
-      const name = featureName(d);
-      const value = values.get(name);
-      tooltip.hidden = false;
-      tooltip
-        .style("left", `${event.clientX + 12}px`)
-        .style("top", `${event.clientY + 12}px`)
-        .html(`<strong>${name}</strong><br>${value ? formatEuro(value) : "no data"}`)
-        .attr("hidden", null);
-    })
-    .on("mouseleave", () => tooltip.attr("hidden", true))
-    .on("click", (event, d) => {
-      const name = featureName(d);
-      if (!clickable || !clickableStates.has(name)) return;
-      state.selectedBundesland = name;
-      drawAustriaMap({ svg, neutral, showTooltip, clickable });
-      drawBarChart();
-    });
+        .text("Placeholder for later line chart implementation");
 
-  const cityG = svg.append("g");
-  cityG.selectAll("circle")
-    .data(cities)
-    .join("circle")
-    .attr("class", "city")
-    .attr("r", 4.5)
-    .attr("cx", d => projection([d.lon, d.lat])[0])
-    .attr("cy", d => projection([d.lon, d.lat])[1]);
+} 
 
-  cityG.selectAll("text")
-    .data(cities)
-    .join("text")
-    .attr("class", "city-label")
-    .attr("x", d => projection([d.lon, d.lat])[0] + 7)
-    .attr("y", d => projection([d.lon, d.lat])[1] + 4)
-    .text(d => d.city);
-}
-
-function drawBarChart() {
-  const selectedCities = cities.filter(d => d.bundesland === state.selectedBundesland).map(d => d.city);
-  const city = selectedCities[0];
-  const rows = state.typeRows.filter(d => selectedCities.includes(d.city) && (!d.year || d.year === state.year));
-  d3.select("#bar-title").text(`${city || state.selectedBundesland}: housing costs by Wohnart ${state.year ? `(${state.year})` : ""}`);
-
-  const svg = d3.select("#bar");
-  svg.selectAll("*").remove();
-  if (!rows.length) {
-    svg.append("text").attr("x", 30).attr("y", 60).text("No Wohnart data for this selection/year.");
-    return;
-  }
-
-  const width = 520, height = 430, m = { top: 25, right: 20, bottom: 90, left: 75 };
-  const x = d3.scaleBand().domain(rows.map(d => d.type)).range([m.left, width - m.right]).padding(.25);
-  const y = d3.scaleLinear().domain([0, d3.max(rows, d => d.value)]).nice().range([height - m.bottom, m.top]);
-
-  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - m.bottom})`).call(d3.axisBottom(x))
-    .selectAll("text").attr("transform", "rotate(-35)").style("text-anchor", "end");
-  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.left},0)`).call(d3.axisLeft(y).tickFormat(d => `${d}€`));
-
-  svg.selectAll("rect")
-    .data(rows)
-    .join("rect")
-    .attr("class", "bar")
-    .attr("x", d => x(d.type))
-    .attr("y", d => y(d.value))
-    .attr("width", x.bandwidth())
-    .attr("height", d => y(0) - y(d.value))
-    .on("mousemove", (event, d) => tooltip.attr("hidden", null).style("left", `${event.clientX + 12}px`).style("top", `${event.clientY + 12}px`).html(`<strong>${d.type}</strong><br>${formatEuro(d.value)}`))
-    .on("mouseleave", () => tooltip.attr("hidden", true));
-}
-
-function valuesByBundesland() {
-  const rows = state.locationRows.filter(d => !d.year || d.year === state.year);
-  const grouped = d3.rollup(rows, v => d3.mean(v, d => d.value), d => d.bundesland || cityToBundesland(d.city));
-  return new Map([...grouped].filter(([k]) => k));
-}
-
-function normalizeLocationRow(row) {
-  return {
-    city: clean(get(row, ["Hochschulstandort", "Standort", "Stadt", "City"])),
-    bundesland: clean(get(row, ["Bundesland", "Bundesländer", "Land"])),
-    year: number(get(row, ["Jahr", "Year"])),
-    value: number(get(row, ["Wohnkosten", "Wohnkosten nach Hochschulstandort", "Kosten", "Preis", "Wert", "Value"]))
-  };
-}
-
-function normalizeTypeRow(row) {
-  return {
-    city: clean(get(row, ["Hochschulstandort", "Standort", "Stadt", "City"])),
-    bundesland: clean(get(row, ["Bundesland", "Land"])),
-    year: number(get(row, ["Jahr", "Year"])),
-    type: clean(get(row, ["Wohnart", "Wohnform", "Accommodation", "Type"])),
-    value: number(get(row, ["Wohnkosten", "Kosten", "Preis", "Wert", "Value"]))
-  };
-}
-
-function featureName(feature) {
-  const p = feature.properties || {};
-  return p.name || p.NAME || p.Name || p.iso || p.LAND || p.lau_name || p.BUNDESLAND;
-}
-function cityToBundesland(city) { return (cities.find(d => d.city === city) || {}).bundesland; }
-function get(row, names) { for (const n of names) if (row[n] !== undefined && row[n] !== "") return row[n]; return undefined; }
-function clean(v) { return v == null ? undefined : String(v).trim(); }
-function number(v) { if (v == null || v === "") return undefined; return +String(v).replace("€", "").replace(/\s/g, "").replace(",", "."); }
-function formatEuro(v) { return `${d3.format(",.0f")(v).replace(/,/g, ".")} €`; }

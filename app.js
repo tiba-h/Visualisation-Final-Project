@@ -133,7 +133,7 @@ let currentPage = 0;
 let selectedYear = 2025;
 
 let selectedLocation = "Wien";
-
+let selectedState = null;
 let DATA = {};
 
 
@@ -698,6 +698,24 @@ function renderWohnartBarChart(container, location) {
         .attr("class", "chart-title")
 
         .text(`${row.location}: Wohnkosten nach Wohnart (${selectedYear})`);
+
+    const rowsInState = DATA.wohnartByYear[selectedYear].filter(
+        d => d.state === row.state
+    );
+
+    if (rowsInState.length > 1) {
+        const buttonContainer = container.append("div")
+            .attr("class", "location-buttons");
+        buttonContainer.selectAll("button")
+            .data(rowsInState)
+            .join("button")
+            .attr("class", d => d.location === location ? "active" : "")
+            .text(d => d.location)
+            .on("click", (event, d) => {
+                selectedLocation = d.location;
+                renderPage();
+            });
+    }
 
 
     const width = 420;

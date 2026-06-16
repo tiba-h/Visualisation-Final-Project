@@ -1,34 +1,46 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Student Housing Costs in Austria</title>
-  <link rel="stylesheet" href="styles.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Student Housing Costs Austria</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://d3js.org/d3.v7.min.js"></script>
 </head>
 <body>
-  <main class="app">
-    <header>
-      <div>
-        <p class="eyebrow">Interactive Story</p>
-        <h1 id="page-title">Student Housing Costs in Austria</h1>
-      </div>
-      <div class="step-counter"><span id="step-current">1</span> / <span id="step-total">6</span></div>
-    </header>
+<main class="app">
 
-    <section id="narrative" class="narrative">Text block</section>
-    <section id="controls" class="controls"></section>
-    <section id="vis" class="vis"></section>
+    <div class="story-layout">
 
-    <nav class="pager">
-      <button id="backBtn">Back</button>
-      <button id="nextBtn">Next</button>
-    </nav>
-  </main>
+        <button id="backBtn" class="nav-btn">
+            &lt;
+        </button>
 
-  <div id="tooltip" class="tooltip" hidden></div>
+        <section id="story" class="story-card">
+            <div id="pageIndicator"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
-  <script src="app.js"></script>
+            <h1 id="pageTitle"></h1>
+            <p id="pageText">Text block</p>
+
+            <div id="yearControls" class="year-controls hidden">
+                <label for="yearSlider">
+                    Year: <strong id="yearLabel">2025</strong>
+                </label>
+                <input id="yearSlider" type="range" min="0" max="3" step="1" value="3" />
+            </div>
+
+            <div id="vis"></div>
+        </section>
+
+        <button id="nextBtn" class="nav-btn">
+            &gt;
+        </button>
+
+    </div>
+
+</main>
+
+<div id="tooltip" class="tooltip hidden"></div>
+<script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,66 @@
+:root {
+  --bg: #f7f5ef;
+  --card: #ffffff;
+  --text: #202124;
+  --muted: #6b7280;
+  --border: #ddd6c8;
+  --accent: #7a4f2b;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app {
+  width: min(1180px, calc(100vw - 32px));
+  margin: 24px auto;
+}
+
+header, .narrative, .vis, .controls, .pager {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 18px 22px;
+  margin-bottom: 14px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.04);
+}
+
+header { display: flex; justify-content: space-between; align-items: center; }
+h1 { margin: 0; font-size: clamp(1.4rem, 2.5vw, 2.2rem); }
+.eyebrow { margin: 0 0 6px; color: var(--accent); font-weight: 700; text-transform: uppercase; font-size: .78rem; }
+.step-counter { color: var(--muted); font-weight: 700; }
+.narrative { line-height: 1.55; color: #333; }
+.controls { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.controls:empty { display: none; }
+.vis { min-height: 560px; }
+.pager { display: flex; justify-content: space-between; }
+button {
+  border: 0; background: var(--accent); color: white;
+  padding: 10px 18px; border-radius: 999px; cursor: pointer; font-weight: 700;
+}
+button:disabled { opacity: .35; cursor: not-allowed; }
+
+.layout-two { display: grid; grid-template-columns: 1.15fr .85fr; gap: 20px; align-items: start; }
+.panel-title { font-weight: 800; margin: 0 0 8px; }
+.help { color: var(--muted); font-size: .92rem; margin: 6px 0 0; }
+.map-wrap, .chart-wrap { width: 100%; }
+svg { max-width: 100%; height: auto; display: block; }
+.state { stroke: white; stroke-width: 1.3px; cursor: default; }
+.state.clickable { cursor: pointer; }
+.state.clickable:hover, .state.selected { stroke: #111; stroke-width: 2.3px; }
+.city { fill: #111; stroke: white; stroke-width: 1.5px; pointer-events: none; }
+.city-label { font-size: 11px; paint-order: stroke; stroke: white; stroke-width: 3px; stroke-linejoin: round; }
+.axis text { fill: #555; }
+.axis path, .axis line { stroke: #ccc; }
+.bar { fill: var(--accent); }
+.placeholder { color: var(--muted); display: grid; place-items: center; min-height: 420px; border: 2px dashed var(--border); border-radius: 16px; }
+.tooltip {
+  position: fixed; z-index: 20; background: rgba(32,33,36,.95); color: white;
+  padding: 8px 10px; border-radius: 8px; font-size: 13px; pointer-events: none;
+}
+
+@media (max-width: 850px) { .layout-two { grid-template-columns: 1fr; } }

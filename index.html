@@ -1,10 +1,34 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>Title</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Student Housing Costs in Austria</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <main class="app">
+    <header>
+      <div>
+        <p class="eyebrow">Interactive Story</p>
+        <h1 id="page-title">Student Housing Costs in Austria</h1>
+      </div>
+      <div class="step-counter"><span id="step-current">1</span> / <span id="step-total">6</span></div>
+    </header>
 
+    <section id="narrative" class="narrative">Text block</section>
+    <section id="controls" class="controls"></section>
+    <section id="vis" class="vis"></section>
+
+    <nav class="pager">
+      <button id="backBtn">Back</button>
+      <button id="nextBtn">Next</button>
+    </nav>
+  </main>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="app.js"></script>
 </body>
 </html>

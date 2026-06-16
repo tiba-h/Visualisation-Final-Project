@@ -123,6 +123,25 @@ function parseWohnartRow(row, year) {
     };
 }
 
+function processLineChartData(rawIncome, costsByState) {
+    // Find the exact row containing average income
+    const incomeRow = rawIncome.find(d => d[""].includes("durchschnittl. Einkommen"));
+
+    return YEARS.map(year => {
+        // Data is perfectly clean (e.g., "1119"), so we just use '+' to convert to number
+        const income = +incomeRow[year];
+
+        // Calculate average housing cost across all valid states for this year
+        const validStates = costsByState.filter(d => d.state !== "Kleinere HS-Standorte");
+        const avgHousing = d3.mean(validStates, d => d.values[year]);
+
+        return {
+            year: year,
+            income: income,
+            housing: avgHousing
+        };
+    });
+}
 
 // =====================================================
 // 4. UI / PAGE NAVIGATION
@@ -455,7 +474,6 @@ function renderWohnartBarChart(container, location) {
         .attr("font-size", 12)
         .text(d => `${d.value}€`);
 }
-
 
 // =====================================================
 // 9. LINE CHART: INCOME VS HOUSING

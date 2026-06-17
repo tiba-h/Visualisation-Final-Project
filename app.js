@@ -86,12 +86,17 @@ Promise.all([
     d3.json(FILES.geoJson),
     d3.csv(FILES.costsByCity, parseWideYearRow),
     d3.csv(FILES.costsByState, parseWideYearRow),
-    d3.csv(FILES.incomeData),
+    d3.csv(FILES.financing, parseFinancingRow),
+    d3.csv(FILES.affordabilityByHousing, parseAffordabilityRow),
     ...YEARS.map(year => d3.csv(FILES.wohnartByYear[year], row => parseWohnartRow(row, year)))
 ]).then(([geoJson, costsByCity, costsByState, rawIncomeData,  ...wohnartTables]) => {
     DATA.geoJson = geoJson;
     DATA.costsByCity = costsByCity;
     DATA.costsByState = costsByState;
+    DATA.financing = financingData;
+    DATA.affordabilityByHousing = affordabilityData.filter(
+        d => d.category && d.category !== "HOUSING TYPE"
+    );
     DATA.wohnartByYear = Object.fromEntries(YEARS.map((year, i) => [year, wohnartTables[i]]));
 
     DATA.lineChartData = processLineChartData(rawIncomeData, costsByState);
@@ -125,24 +130,21 @@ function parseWohnartRow(row, year) {
     };
 }
 
-function processLineChartData(rawIncome, costsByState) {
-    // Find the exact row containing average income
-    const incomeRow = rawIncome.find(d => d[""].includes("durchschnittl. Einkommen"));
+function parseFinancingRow(row) {
+    return {
+        category: row[""]?.trim(),
+        votes: +row["Stimmen"],
+        percent: +row["Stimmen in Prozent"]
+    };
+}
 
-    return YEARS.map(year => {
-        // Data is perfectly clean (e.g., "1119"), so we just use '+' to convert to number
-        const income = +incomeRow[year];
-
-        // Calculate average housing cost across all valid states for this year
-        const validStates = costsByState.filter(d => d.state !== "Kleinere HS-Standorte");
-        const avgHousing = d3.mean(validStates, d => d.values[year]);
-
-        return {
-            year: year,
-            income: income,
-            housing: avgHousing
-        };
-    });
+function parseAffordabilityRow(row) {
+    return {
+        category: row["per month"]?.trim(),
+        available: +row["Available income"],
+        housing: +row["Housing costs"],
+        share: +row["Housing cost share in %"]
+    };
 }
 
 // =====================================================

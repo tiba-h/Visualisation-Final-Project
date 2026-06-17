@@ -115,11 +115,11 @@ function parseWohnartRow(row, year) {
         location,
         state: LOCATION_TO_STATE[location] ?? location,
         year,
-        wohnheim: +row["Wohnheim"],
-        einzelhaushalt: +row["Einzelhaushalt"],
-        partner: +row["Haushalt mit Partner*in"],
-        wg: +row["WG"],
-        average: +row["durchschnittl. Kosten"]
+        wohnheim: +row["Student Residence"],
+        einzelhaushalt: +row["One-Person Household"],
+        partner: +row["Household with a Partner"],
+        wg: +row["Shared Apartment"],
+        average: +row["Average Costs"]
     };
 }
 
@@ -393,15 +393,15 @@ function renderWohnartBarChart(container, location) {
         || DATA.wohnartByYear[selectedYear][0];
 
     const data = [
-        {type: "Einzelhaushalt", value: row.einzelhaushalt},
-        {type: "Haushalt mit Partner*in", value: row.partner},
-        {type: "WG", value: row.wg},
-        {type: "Wohnheim", value: row.wohnheim}
+        {type: "One-Person Household", value: row.einzelhaushalt},
+        {type: "Household with a Partner", value: row.partner},
+        {type: "Shared Apartment", value: row.wg},
+        {type: "Student Residence", value: row.wohnheim}
     ];
 
     container.append("div")
         .attr("class", "chart-title")
-        .text(`${row.location}: Wohnkosten nach Wohnart (${selectedYear})`);
+        .text(`${row.location}: Housing Costs by Type of Housing (${selectedYear})`);
 
     const rowsInState = DATA.wohnartByYear[selectedYear].filter(
         d => d.state === row.state

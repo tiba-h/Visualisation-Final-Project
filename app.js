@@ -8,7 +8,6 @@ const FILES = {
     geoJson: "https://raw.githubusercontent.com/ginseng666/GeoJSON-TopoJSON-Austria/master/2021/simplified-99.5/laender_995_geo.json",
     costsByCity: "data/vis3_data - Wohnkosten nach Hochschulstandort.csv",
     costsByState: "data/vis3_data - Wohnkosten per Bundesland.csv",
-    incomeData: "data/vis3_data - Durchschnittliches einkommen.csv",
     wohnartByYear: {
         2015: "data/vis3_data - Wohnart 2015.csv",
         2019: "data/vis3_data - Wohnart 2019.csv",
@@ -89,7 +88,7 @@ Promise.all([
     d3.csv(FILES.financing, parseFinancingRow),
     d3.csv(FILES.affordabilityByHousing, parseAffordabilityRow),
     ...YEARS.map(year => d3.csv(FILES.wohnartByYear[year], row => parseWohnartRow(row, year)))
-]).then(([geoJson, costsByCity, costsByState, rawIncomeData,  ...wohnartTables]) => {
+]).then(([geoJson, costsByCity, costsByState, financingData, affordabilityData,  ...wohnartTables]) => {
     DATA.geoJson = geoJson;
     DATA.costsByCity = costsByCity;
     DATA.costsByState = costsByState;
@@ -99,7 +98,6 @@ Promise.all([
     );
     DATA.wohnartByYear = Object.fromEntries(YEARS.map((year, i) => [year, wohnartTables[i]]));
 
-    DATA.lineChartData = processLineChartData(rawIncomeData, costsByState);
     initUI();
     renderPage();
 }).catch(err => {

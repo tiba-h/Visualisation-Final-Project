@@ -480,125 +480,361 @@ function renderWohnartBarChart(container, location) {
 }
 
 // =====================================================
-// 9. LINE CHART: INCOME VS HOUSING
+// 9. PIE CHART: FINANCING OF STUDIES
 // =====================================================
+function renderFinancingPieChartPage() {
+    const container = vis.append("div")
+        .attr("class", "pie-chart-wrap");
 
-function renderLineChartPage(mode) {
-    const container = vis.append("div").attr("class", "line-chart-wrap");
+    const data = DATA.financing.filter(
+        d => d.category !== "Total"
+    );
 
-    const width = 780;
-    const height = 450;
-    const margin = { top: 40, right: 140, bottom: 50, left: 70 };
+    const width = 700;
+    const height = 500;
+    const radius = Math.min(width, height) / 2 - 40;
 
-    const data = DATA.lineChartData;
+    const svg = container.append("svg")
+        .attr("viewBox", `0 0 ${width} ${height}`)
+        .attr("width", "100%")
+        .attr("height", height)
+        .append("g")
+        .attr("transform", `translate(${width * 0.28},${height / 2})`);
+
+    const color = d3.scaleOrdinal()
+        .domain(data.map(d => d.category))
+        .range(d3.schemeTableau10);
+
+    const pie = d3.pie()
+        .value(d => d.percent)
+        .sort(null);
+
+    const arc = d3.arc()
+        .innerRadius(0)
+        .outerRadius(radius);
+
+    const arcs = pie(data);
+
+    svg.selectAll("path")
+        .data(arcs)
+        .join("path")
+        .attr("d", arc)
+        .attr("fill", d => color(d.data.category))
+        .attr("stroke", "white")
+        .attr("stroke-width", 2)
+        .on("mousemove", (event, d) => {
+            showTooltip(
+                event,
+                `<strong>${d.data.category}</strong><br>${d.data.percent.toFixed(1)}%`
+            );
+        })
+        .on("mouseleave", hideTooltip);
+
+    svg.selectAll("text")
+        .data(arcs.filter(d => d.data.percent >= 5))
+        .join("text")
+        .attr("transform", d => `translate(${arc.centroid(d)})`)
+        .attr("text-anchor", "middle")
+        .attr("font-size", 12)
+        .attr("fill", "white")
+        .attr("font-weight", "bold")
+        .text(d => `${Math.round(d.data.percent)}%`);
+
+    // Legend
+    const legend = svg.append("g")
+        .attr("transform", `translate(${radius + 100},${-radius + 80})`);
+
+    legend.selectAll("g")
+        .data(data)
+        .join("g")
+        .attr("transform", (d, i) => `translate(0, ${i * 38})`)
+        .each(function(d) {
+            const item = d3.select(this);
+
+            item.append("rect")
+                .attr("width", 22)
+                .attr("height", 22)
+                .attr("fill", color(d.category));
+
+            item.append("text")
+                .attr("x", 32)
+                .attr("y", 16)
+                .attr("font-size", 16)
+                .text(d.category);
+        });
+}
+
+// =====================================================
+// 10. STACKED BAR CHART: HOUSING AFFORDABILITY BY HOUSING SITUATION
+// =====================================================
+function renderAffordabilityStackedBarPage() {
+    const container = vis.append("div")
+        .attr("class", "stacked-bar-wrap");
+
+    const data = DATA.affordabilityByHousing
+        .filter(d => d.category !== "Total")
+        .map(d => ({
+            ...d,
+            remaining: d.available - d.housing
+        }));
+
+    const width = 850;
+    const height = 480;
+    const margin = {top: 30, right: 130, bottom: 45, left: 170};
 
     const svg = container.append("svg")
         .attr("viewBox", `0 0 ${width} ${height}`)
         .attr("width", "100%")
         .attr("height", height);
 
+    const defs = svg.append("defs");
+
+    const pattern = defs.append("pattern")
+        .attr("id", "housing-stripes")
+        .attr("patternUnits", "userSpaceOnUse")
+        .attr("width", 8)
+        .attr("height", 8)
+        .attr("patternTransform", "rotate(45)");
+
+    pattern.append("rect")
+        .attr("width", 8)
+        .attr("height", 8)
+        .attr("fill", "#ef4444");
+
+    pattern.append("line")
+        .attr("x1", 0)
+        .attr("y1", 0)
+        .attr("x2", 0)
+        .attr("y2", 8)
+        .attr("stroke", "#3b82f6")
+        .attr("stroke-width", 6);
+
     const x = d3.scaleLinear()
-        .domain(d3.extent(data, d => d.year))
+        .domain([0, d3.max(data, d => d.available)])
+        .nice()
         .range([margin.left, width - margin.right]);
 
-    const maxY = d3.max(data, d => Math.max(d.income, d.housing)) * 1.15;
-    const y = d3.scaleLinear()
-        .domain([0, maxY])
-        .nice()
-        .range([height - margin.bottom, margin.top]);
-
-    let autoTicks = x.ticks();
-
-    if (!autoTicks.includes(2025)) {
-        autoTicks.push(2025);
-    }
+    const y = d3.scaleBand()
+        .domain(data.map(d => d.category))
+        .range([margin.top, height - margin.bottom])
+        .padding(0.25);
 
     svg.append("g")
         .attr("class", "axis")
         .attr("transform", `translate(0,${height - margin.bottom})`)
-        .call(d3.axisBottom(x).tickValues(autoTicks).tickFormat(d3.format("d")));
+        .call(d3.axisBottom(x).ticks(5).tickFormat(d => `${d}€`));
 
     svg.append("g")
         .attr("class", "axis")
         .attr("transform", `translate(${margin.left},0)`)
-        .call(d3.axisLeft(y).tickFormat(d => `${d}€`));
+        .call(d3.axisLeft(y));
 
-    const lineIncome = d3.line()
-        .x(d => x(d.year))
-        .y(d => y(d.income));
+    // Total available money
+    svg.selectAll("rect.available")
+        .data(data)
+        .join("rect")
+        .attr("class", "available")
+        .attr("x", margin.left)
+        .attr("y", d => y(d.category))
+        .attr("width", d => x(d.available) - x(0))
+        .attr("height", y.bandwidth())
+        .attr("fill", "#3b82f6");
 
-    const lineHousing = d3.line()
-        .x(d => x(d.year))
-        .y(d => y(d.housing));
+    // Part used for housing costs
+    svg.selectAll("rect.housing")
+        .data(data)
+        .join("rect")
+        .attr("class", "housing")
+        .attr("x", margin.left)
+        .attr("y", d => y(d.category))
+        .attr("width", d => x(d.housing) - x(0))
+        .attr("height", y.bandwidth())
+        .attr("fill", "url(#housing-stripes)")
+        .on("mousemove", (event, d) => {
+            showTooltip(event, `
+            <strong>${d.category}</strong><br>
+            Housing: <strong>${d.housing}€</strong><br>
+            Share: <strong>${Math.round(d.share * 100)}%</strong>
+        `);
+        })
+        .on("mouseleave", hideTooltip);
 
-    const areaGap = d3.area()
-        .x(d => x(d.year))
-        .y0(d => y(d.income))
-        .y1(d => y(d.housing));
+    // Total labels
+    svg.selectAll("text.total-label")
+        .data(data)
+        .join("text")
+        .attr("class", "total-label")
+        .attr("x", d => x(d.available) + 8)
+        .attr("y", d => y(d.category) + y.bandwidth() / 2)
+        .attr("alignment-baseline", "middle")
+        .attr("font-size", 13)
+        .attr("font-weight", "600")
+        .text(d => `${d.available}€`);
 
-    // Draw Shaded Gap Background (Combined view only)
-    if (mode === 'combined') {
-        svg.append("path")
-            .datum(data)
-            .attr("fill", "#fecaca") // Light red gap
-            .attr("opacity", 0.7)
-            .attr("d", areaGap);
-    }
+    // Legend
+    const legend = svg.append("g")
+        .attr("transform", `translate(${margin.left},${height - 15})`);
 
-    // Draw Income Line
-    if (mode === 'income' || mode === 'combined') {
-        svg.append("path")
-            .datum(data)
-            .attr("fill", "none")
-            .attr("stroke", "#3b82f6")
-            .attr("stroke-width", 4)
-            .attr("d", lineIncome);
+    legend.append("rect")
+        .attr("width", 14)
+        .attr("height", 14)
+        .attr("fill", "url(#housing-stripes)");
 
-        svg.append("text")
-            .attr("x", x(data[data.length - 1].year) + 10)
-            .attr("y", y(data[data.length - 1].income))
-            .text("Average Income")
-            .attr("fill", "#3b82f6")
-            .attr("font-weight", "bold")
-            .attr("font-size", 13)
-            .attr("alignment-baseline", "middle");
-    }
+    legend.append("text")
+        .attr("x", 20)
+        .attr("y", 12)
+        .attr("font-size", 13)
+        .text("Living costs");
 
-    // Draw Housing Line
-    if (mode === 'housing' || mode === 'combined') {
-        svg.append("path")
-            .datum(data)
-            .attr("fill", "none")
-            .attr("stroke", "#ef4444")
-            .attr("stroke-width", 4)
-            .attr("d", lineHousing);
+    legend.append("rect")
+        .attr("x", 170)
+        .attr("width", 14)
+        .attr("height", 14)
+        .attr("fill", "#3b82f6");
 
-        svg.append("text")
-            .attr("x", x(data[data.length - 1].year) + 10)
-            .attr("y", y(data[data.length - 1].housing))
-            .text("Average Housing")
-            .attr("fill", "#ef4444")
-            .attr("font-weight", "bold")
-            .attr("font-size", 13)
-            .attr("alignment-baseline", "middle");
-    }
+    legend.append("text")
+        .attr("x", 190)
+        .attr("y", 12)
+        .attr("font-size", 13)
+        .text("Available money");
+}
 
-    // Draw Dots on points
-    if (mode === 'combined') {
-        svg.selectAll(".dot-income")
-            .data(data)
-            .join("circle")
-            .attr("r", 5)
-            .attr("cx", d => x(d.year))
-            .attr("cy", d => y(d.income))
-            .attr("fill", "#3b82f6");
+// =====================================================
+// 11. NORMALIZED STACKED BAR CHART: HOUSING AFFORDABILITY BY HOUSING SITUATION
+// =====================================================
+function renderAffordabilityShareBarPage() {
+    const container = vis.append("div")
+        .attr("class", "stacked-bar-wrap");
 
-        svg.selectAll(".dot-housing")
-            .data(data)
-            .join("circle")
-            .attr("r", 5)
-            .attr("cx", d => x(d.year))
-            .attr("cy", d => y(d.housing))
-            .attr("fill", "#ef4444");
-    }
+    const data = DATA.affordabilityByHousing
+        .filter(d => d.category !== "Gesamt")
+        .map(d => ({
+            ...d,
+            housingShare: d.share,
+            remainingShare: 1 - d.share
+        }));
+
+    const width = 850;
+    const height = 480;
+    const margin = {top: 30, right: 60, bottom: 45, left: 170};
+
+    const svg = container.append("svg")
+        .attr("viewBox", `0 0 ${width} ${height}`)
+        .attr("width", "100%")
+        .attr("height", height);
+
+    const defs = svg.append("defs");
+
+    const pattern = defs.append("pattern")
+        .attr("id", "housing-stripes-percent")
+        .attr("patternUnits", "userSpaceOnUse")
+        .attr("width", 8)
+        .attr("height", 8)
+        .attr("patternTransform", "rotate(45)");
+
+    pattern.append("rect")
+        .attr("width", 8)
+        .attr("height", 8)
+        .attr("fill", "#ef4444");
+
+    pattern.append("line")
+        .attr("x1", 0)
+        .attr("y1", 0)
+        .attr("x2", 0)
+        .attr("y2", 8)
+        .attr("stroke", "#3b82f6")
+        .attr("stroke-width", 6);
+
+    const x = d3.scaleLinear()
+        .domain([0, 1])
+        .range([margin.left, width - margin.right]);
+
+    const y = d3.scaleBand()
+        .domain(data.map(d => d.category))
+        .range([margin.top, height - margin.bottom])
+        .padding(0.25);
+
+    svg.append("g")
+        .attr("class", "axis")
+        .attr("transform", `translate(0,${height - margin.bottom})`)
+        .call(
+            d3.axisBottom(x)
+                .ticks(5)
+                .tickFormat(d => `${Math.round(d * 100)}%`)
+        );
+
+    svg.append("g")
+        .attr("class", "axis")
+        .attr("transform", `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y));
+
+    // Full 100% bar
+    svg.selectAll("rect.available-share")
+        .data(data)
+        .join("rect")
+        .attr("class", "available-share")
+        .attr("x", margin.left)
+        .attr("y", d => y(d.category))
+        .attr("width", x(1) - x(0))
+        .attr("height", y.bandwidth())
+        .attr("fill", "#3b82f6");
+
+    // Housing share overlay
+    svg.selectAll("rect.housing-share")
+        .data(data)
+        .join("rect")
+        .attr("class", "housing-share")
+        .attr("x", margin.left)
+        .attr("y", d => y(d.category))
+        .attr("width", d => x(d.housingShare) - x(0))
+        .attr("height", y.bandwidth())
+        .attr("fill", "url(#housing-stripes-percent)")
+        .on("mousemove", (event, d) => {
+            showTooltip(event, `
+                <strong>${d.category}</strong><br>
+                Housing share: <strong>${Math.round(d.share * 100)}%</strong><br>
+                Housing cost: <strong>${d.housing}€</strong>
+            `);
+        })
+        .on("mouseleave", hideTooltip);
+
+    // Percentage labels
+    svg.selectAll("text.share-label")
+        .data(data)
+        .join("text")
+        .attr("class", "share-label")
+        .attr("x", d => x(d.housingShare) + 8)
+        .attr("y", d => y(d.category) + y.bandwidth() / 2)
+        .attr("alignment-baseline", "middle")
+        .attr("font-size", 13)
+        .attr("font-weight", "600")
+        .attr("fill", "white")
+        .text(d => `${Math.round(d.share * 100)}%`);
+
+    // Legend
+    const legend = svg.append("g")
+        .attr("transform", `translate(${margin.left},${height - 15})`);
+
+    legend.append("rect")
+        .attr("width", 14)
+        .attr("height", 14)
+        .attr("fill", "url(#housing-stripes-percent)");
+
+    legend.append("text")
+        .attr("x", 20)
+        .attr("y", 12)
+        .attr("font-size", 13)
+        .text("Housing cost share");
+
+    legend.append("rect")
+        .attr("x", 170)
+        .attr("width", 14)
+        .attr("height", 14)
+        .attr("fill", "#3b82f6");
+
+    legend.append("text")
+        .attr("x", 190)
+        .attr("y", 12)
+        .attr("font-size", 13)
+        .text("Remaining disposable income");
 }

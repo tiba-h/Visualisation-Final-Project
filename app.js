@@ -60,9 +60,9 @@ const PAGES = [
     {title: "Austria and Student Housing", text: "Text block", render: renderIntroMap, showYear: false},
     {title: "Housing Costs by Bundesland", text: "Text block", render: renderChoroplethPage, showYear: true},
     {title: "Housing Type Detail View", text: "Text block", render: renderMapBarPage, showYear: true},
-    { title: "Income Line Chart", text: "Text block", render: () => renderLineChartPage('income'), showYear: false },
-    { title: "Housing Line Chart", text: "Text block", render: () => renderLineChartPage('housing'), showYear: false },
-    { title: "Income and Housing Combined", text: "Text block", render: () => renderLineChartPage('combined'), showYear: false }
+    {title: "Financing of Studies", text: "Text block", render: renderFinancingPieChartPage, showYear: false},
+    {title: "Affordability by housing situation", text: "Text block", render: renderAffordabilityStackedBarPage, showYear: false},
+    {title: "Affordability in Percentage", text: "Text block", render: renderAffordabilityShareBarPage, showYear: false }
 ];
 
 // =====================================================

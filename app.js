@@ -14,7 +14,9 @@ const FILES = {
         2019: "data/vis3_data - Wohnart 2019.csv",
         2023: "data/vis3_data - Wohnart 2023.csv",
         2025: "data/vis3_data - Wohnart 2025.csv"
-    }
+    },
+    financing: "data/vis3_data - Finanzierung Studium.csv",
+    affordabilityByHousing: "data/vis3_data - Wohnkosten Anteil.csv"
 };
 
 // Your data uses cities/locations. This maps each location to a Bundesland.

@@ -60,7 +60,7 @@ const PAGES = [
     {title: "Housing Costs by Bundesland", text: "Text block", render: renderChoroplethPage, showYear: true},
     {title: "Housing Type Detail View", text: "Text block", render: renderMapBarPage, showYear: true},
     {title: "Financing of Studies", text: "Text block", render: renderFinancingPieChartPage, showYear: false},
-    {title: "Affordability by housing situation", text: "Text block", render: renderAffordabilityStackedBarPage, showYear: false},
+    {title: "Affordability by Housing Type", text: "Text block", render: renderAffordabilityStackedBarPage, showYear: false},
     {title: "Affordability in Percentage", text: "Text block", render: renderAffordabilityShareBarPage, showYear: false }
 ];
 
@@ -333,15 +333,15 @@ function renderMapBarPage() {
     const mapWrap = layout.append("div").attr("class", "map-wrap");
     const chartWrap = layout.append("div").attr("class", "chart-wrap");
 
-    renderClickableMap(mapWrap, chartWrap);
+    renderClickableMap(mapWrap);
     renderWohnartBarChart(chartWrap, selectedLocation);
 }
 
-function renderClickableMap(mapWrap, chartWrap) {
+function renderClickableMap(mapWrap) {
     const {svg, projection, path} = createMapSvg(mapWrap, 620, 520);
     const stateCosts = getStateCostMap();
-    const values = Array.from(stateCosts.values());
-    const color = d3.scaleSequential(d3.interpolateBlues).domain(d3.extent(values));
+    const color = d3.scaleSequential(d3.interpolateBlues)
+        .domain(MAP_COLOR_DOMAIN);
 
     svg.selectAll("path")
         .data(DATA.geoJson.features)
@@ -368,10 +368,7 @@ function renderClickableMap(mapWrap, chartWrap) {
             const cityHtml = cityRows.length
                 ? cityRows.map(row => `${row.location}: <strong>${row.values[selectedYear]}€</strong>`).join("<br>")
                 : "No city data";
-            const clickText = cityRows.length
-                ? "<br><em>Click for Wohnart chart</em>"
-                : "";
-            showTooltip(event, `<strong>${state}</strong><br>${cityHtml}${clickText}`);
+            showTooltip(event, `<strong>${state}</strong><br>${cityHtml}`);
         })
         .on("mouseleave", hideTooltip)
         .on("click", (event, d) => {
@@ -462,7 +459,7 @@ function renderWohnartBarChart(container, location) {
         .attr("y", d => y(d.value))
         .attr("width", x.bandwidth())
         .attr("height", d => y(0) - y(d.value))
-        .attr("fill", "#3b82f6")
+        .attr("fill", "#1e3a8a")
         .on("mousemove", (event, d) => showTooltip(event, `${d.type}: <strong>${d.value}€</strong>`))
         .on("mouseleave", hideTooltip);
 
@@ -597,14 +594,14 @@ function renderAffordabilityStackedBarPage() {
     pattern.append("rect")
         .attr("width", 8)
         .attr("height", 8)
-        .attr("fill", "#ef4444");
+        .attr("fill", "#1e3a8a");
 
     pattern.append("line")
         .attr("x1", 0)
         .attr("y1", 0)
         .attr("x2", 0)
         .attr("y2", 8)
-        .attr("stroke", "#3b82f6")
+        .attr("stroke", "#60a5fa")
         .attr("stroke-width", 6);
 
     const x = d3.scaleLinear()
@@ -636,7 +633,7 @@ function renderAffordabilityStackedBarPage() {
         .attr("y", d => y(d.category))
         .attr("width", d => x(d.available) - x(0))
         .attr("height", y.bandwidth())
-        .attr("fill", "#3b82f6");
+        .attr("fill", "#60a5fa");
 
     // Part used for housing costs
     svg.selectAll("rect.housing")
@@ -688,7 +685,7 @@ function renderAffordabilityStackedBarPage() {
         .attr("x", 170)
         .attr("width", 14)
         .attr("height", 14)
-        .attr("fill", "#3b82f6");
+        .attr("fill", "#60a5fa");
 
     legend.append("text")
         .attr("x", 190)
@@ -705,7 +702,7 @@ function renderAffordabilityShareBarPage() {
         .attr("class", "stacked-bar-wrap");
 
     const data = DATA.affordabilityByHousing
-        .filter(d => d.category !== "Gesamt")
+        .filter(d => d.category !== "Total")
         .map(d => ({
             ...d,
             housingShare: d.share,
@@ -733,14 +730,14 @@ function renderAffordabilityShareBarPage() {
     pattern.append("rect")
         .attr("width", 8)
         .attr("height", 8)
-        .attr("fill", "#ef4444");
+        .attr("fill", "#1e3a8a");
 
     pattern.append("line")
         .attr("x1", 0)
         .attr("y1", 0)
         .attr("x2", 0)
         .attr("y2", 8)
-        .attr("stroke", "#3b82f6")
+        .attr("stroke", "#60a5fa")
         .attr("stroke-width", 6);
 
     const x = d3.scaleLinear()
@@ -775,7 +772,7 @@ function renderAffordabilityShareBarPage() {
         .attr("y", d => y(d.category))
         .attr("width", x(1) - x(0))
         .attr("height", y.bandwidth())
-        .attr("fill", "#3b82f6");
+        .attr("fill", "#60a5fa");
 
     // Housing share overlay
     svg.selectAll("rect.housing-share")
@@ -806,7 +803,7 @@ function renderAffordabilityShareBarPage() {
         .attr("alignment-baseline", "middle")
         .attr("font-size", 13)
         .attr("font-weight", "600")
-        .attr("fill", "white")
+        .attr("fill", "#1e3a8a")
         .text(d => `${Math.round(d.share * 100)}%`);
 
     // Legend
@@ -828,7 +825,7 @@ function renderAffordabilityShareBarPage() {
         .attr("x", 170)
         .attr("width", 14)
         .attr("height", 14)
-        .attr("fill", "#3b82f6");
+        .attr("fill", "#60a5fa");
 
     legend.append("text")
         .attr("x", 190)

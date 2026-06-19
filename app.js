@@ -1,6 +1,4 @@
-// =====================================================
-// 1. CONFIG
-// =====================================================
+// 1. Variables
 
 const YEARS = [2015, 2019, 2023, 2025];
 
@@ -18,7 +16,7 @@ const FILES = {
     affordabilityByHousing: "data/vis3_data - Wohnkosten Anteil.csv"
 };
 
-// Your data uses cities/locations. This maps each location to a Bundesland.
+// Maps each location to a Bundesland.
 const LOCATION_TO_STATE = {
     "Wien": "Wien",
     "Graz": "Steiermark",
@@ -56,17 +54,27 @@ const STATE_NAME_FIXES = {
 };
 
 const PAGES = [
-    {title: "Austria and Student Housing", text: "Text block", render: renderIntroMap, showYear: false},
-    {title: "Housing Costs by Bundesland", text: "Text block", render: renderChoroplethPage, showYear: true},
-    {title: "Housing Type Detail View", text: "Text block", render: renderMapBarPage, showYear: true},
-    {title: "Financing of Studies", text: "Text block", render: renderFinancingPieChartPage, showYear: false},
-    {title: "Affordability by Housing Type", text: "Text block", render: renderAffordabilityStackedBarPage, showYear: false},
-    {title: "Affordability in Percentage", text: "Text block", render: renderAffordabilityShareBarPage, showYear: false }
+    {title: "Austria and Student Housing", text: "Austria is known for its high quality of life and internationally recognized higher education system. Every year, thousands of students move to university locations across the country, to pursue their studies. However, finding affordable accommodation has become an important challenge for many students.\n" +
+            "<br><br>This visualization explores student housing costs across Austria by analyzing different types of accommodation, including student residences, shared apartments, one-person households, and living with a partner. This website provides an overview of the main university locations included in the analysis and serves as a starting point for exploring regional differences in housing expenses. Furthermore, it aims to help future university students find affordable housing options.",
+        render: renderIntroMap, showYear: false},
+    {title: "Housing Costs by Bundesland", text: "Housing costs vary considerably between Austria’s university locations and have increased over time. Larger cities and popular university regions tend to show higher average housing expenses, while smaller locations generally offer more affordable alternatives." +
+            "<br><br>Use the timeline slider to explore how housing costs have changed between 2015 and 2025 and observe how different university locations have developed over time." +
+            "<br>Hover over the map to view detailed cost information for each major university location.",
+        render: renderChoroplethPage, showYear: true},
+    {title: "Housing Type Detail View", text: "Housing costs vary significantly depending on the type of accommodation. In all locations, living alone in a one-person household is generally the most expensive option, while student residences and shared apartments tend to be more affordable. This visualization allows the comparison of how housing choices influence monthly expenses and how these costs have changed over time." +
+            "<br><br>Click on a Bundesland to explore a detailed comparison of housing costs by type of housing. <br><br>",
+        render: renderMapBarPage, showYear: true},
+    {title: "Financing of Studies", text: "Students finance their studies through a combination of personal income and external support. Work income is the dominant source, providing over half of the average monthly funding. Family support is the second largest contributor, while government and study-related support" +
+            "make up smaller portions. The data suggests that many students depend on combining employment with additional financial assistance to cover their expenses. ",
+        render: renderFinancingPieChartPage, showYear: false},
+    {title: "Affordability by Housing Type",
+        text: "This visualization shows how much money students have available each month and how much of it is spent on housing. The total length of each bar represents the monthly budget, while the striped section represents housing costs.<br><br>" +
+            "Students living in owned homes have the highest monthly budgets, although their housing costs are also the highest. In contrast, students who still live with their parents have the smallest available budget of all housing situations, but their housing costs are correspondingly very low.",
+        render: renderAffordabilityStackedBarPage, showYear: false},
+    {title: "Affordability in Percentage",
+        text: "However, housing costs in absolute numbers do not provide the best indication of financial strain. For this purpose, it is more useful to consider the share of the total budget that is spent on housing.<br><br>" +
+            "Here, it can be seen that students living in student residences face the highest financial burden, as housing costs account for 54% of their monthly budget. The lowest burden can be observed among students living with their parents: housing accounts for only 12% of their available money.",render: renderAffordabilityShareBarPage, showYear: false }
 ];
-
-// =====================================================
-// 2. GLOBAL STATE
-// =====================================================
 
 let currentPage = 0;
 let selectedYear = 2025;
@@ -77,9 +85,7 @@ let DATA = {};
 const vis = d3.select("#vis");
 const tooltip = d3.select("#tooltip");
 
-// =====================================================
-// 3. DATA LOADING
-// =====================================================
+// 2. Data Loading
 
 Promise.all([
     d3.json(FILES.geoJson),
@@ -130,9 +136,9 @@ function parseWohnartRow(row, year) {
 
 function parseFinancingRow(row) {
     return {
-        category: row[""]?.trim(),
-        votes: +row["Stimmen"],
-        percent: +row["Stimmen in Prozent"]
+        category: row["Source"]?.trim(),
+        votes: +row["Average in eur/month"],
+        percent: +row["in Percent"]
     };
 }
 
@@ -145,9 +151,7 @@ function parseAffordabilityRow(row) {
     };
 }
 
-// =====================================================
-// 4. UI / PAGE NAVIGATION
-// =====================================================
+// 3. UI/Page navigation
 
 function initUI() {
     d3.select("#nextBtn").on("click", () => {
@@ -170,7 +174,7 @@ function initUI() {
 function renderPage() {
     const page = PAGES[currentPage];
     d3.select("#pageTitle").text(page.title);
-    d3.select("#pageText").text(page.text);
+    d3.select("#pageText").html(page.text);
     d3.select("#pageIndicator").text(`Page ${currentPage + 1} / ${PAGES.length}`);
     d3.select("#backBtn").property("disabled", currentPage === 0);
     d3.select("#nextBtn").property("disabled", currentPage === PAGES.length - 1);
@@ -183,9 +187,7 @@ function renderPage() {
     page.render();
 }
 
-// =====================================================
-// 5. SHARED MAP HELPERS
-// =====================================================
+// 4.Map related functions
 
 function getStateName(feature) {
     const p = feature.properties || {};
@@ -205,13 +207,10 @@ function createMapSvg(container, width = 680, height = 520) {
 }
 
 function getStateCostMap() {
-    // For states with several locations, this averages them. Example: Steiermark = Graz + Leoben.
-    const grouped = d3.rollups(
-        DATA.costsByState.filter(d => d.state !== "Kleinere HS-Standorte"),
-        rows => d3.mean(rows, d => d.values[selectedYear]),
-        d => d.state
+    return new Map(
+        DATA.costsByState
+            .map(d => [d.state, d.values[selectedYear]])
     );
-    return new Map(grouped);
 }
 
 function showTooltip(event, html) {
@@ -246,9 +245,7 @@ function drawCities(svg, projection) {
         .text(d => d.location === "Innbruck" ? "Innsbruck" : d.location);
 }
 
-// =====================================================
-// 6. PAGE 1: INTRO MAP
-// =====================================================
+// 5. Page 1
 
 function renderIntroMap() {
     const {svg, projection, path} = createMapSvg(vis);
@@ -263,16 +260,13 @@ function renderIntroMap() {
     drawCities(svg, projection);
 }
 
-// =====================================================
-// 7. PAGE 2: CHOROPLETH MAP
-// =====================================================
+// 6. Page 2: choropleth map
 
 const MAP_COLOR_DOMAIN = [350, 800];
 
 function renderChoroplethPage() {
     const {svg, projection, path, width, height} = createMapSvg(vis);
     const stateCosts = getStateCostMap();
-    const values = Array.from(stateCosts.values());
     const color = d3.scaleSequential(d3.interpolateBlues).domain(MAP_COLOR_DOMAIN);
 
     svg.selectAll("path")
@@ -324,9 +318,7 @@ function drawLegend(svg, color, width, height) {
     svg.append("text").attr("x", x + legendWidth).attr("y", y + 27).attr("text-anchor", "end").text(`${Math.round(max)}€`).attr("font-size", 12);
 }
 
-// =====================================================
-// 8. PAGE 3: MAP + LINKED BAR CHART
-// =====================================================
+// 7. Page 3: map + linked bar chart
 
 function renderMapBarPage() {
     const layout = vis.append("div").attr("class", "map-layout");
@@ -474,9 +466,7 @@ function renderWohnartBarChart(container, location) {
         .text(d => `${d.value}€`);
 }
 
-// =====================================================
-// 9. PIE CHART: FINANCING OF STUDIES
-// =====================================================
+// 8. Page 4: pie chart, financing of studies
 function renderFinancingPieChartPage() {
     const container = vis.append("div")
         .attr("class", "pie-chart-wrap");
@@ -537,7 +527,7 @@ function renderFinancingPieChartPage() {
 
     // Legend
     const legend = svg.append("g")
-        .attr("transform", `translate(${radius + 100},${-radius + 80})`);
+        .attr("transform", `translate(${radius + 100},${-radius + 120})`);
 
     legend.selectAll("g")
         .data(data)
@@ -559,9 +549,7 @@ function renderFinancingPieChartPage() {
         });
 }
 
-// =====================================================
-// 10. STACKED BAR CHART: HOUSING AFFORDABILITY BY HOUSING SITUATION
-// =====================================================
+// 9. Page 5: Stacked bar chart, Housing affordability by housing situation
 function renderAffordabilityStackedBarPage() {
     const container = vis.append("div")
         .attr("class", "stacked-bar-wrap");
@@ -624,7 +612,6 @@ function renderAffordabilityStackedBarPage() {
         .attr("transform", `translate(${margin.left},0)`)
         .call(d3.axisLeft(y));
 
-    // Total available money
     svg.selectAll("rect.available")
         .data(data)
         .join("rect")
@@ -635,7 +622,6 @@ function renderAffordabilityStackedBarPage() {
         .attr("height", y.bandwidth())
         .attr("fill", "#60a5fa");
 
-    // Part used for housing costs
     svg.selectAll("rect.housing")
         .data(data)
         .join("rect")
@@ -654,7 +640,6 @@ function renderAffordabilityStackedBarPage() {
         })
         .on("mouseleave", hideTooltip);
 
-    // Total labels
     svg.selectAll("text.total-label")
         .data(data)
         .join("text")
@@ -694,9 +679,7 @@ function renderAffordabilityStackedBarPage() {
         .text("Available money");
 }
 
-// =====================================================
-// 11. NORMALIZED STACKED BAR CHART: HOUSING AFFORDABILITY BY HOUSING SITUATION
-// =====================================================
+// 10. Page 6: Normalized stacked bar chart, Housing affordability by housing situation
 function renderAffordabilityShareBarPage() {
     const container = vis.append("div")
         .attr("class", "stacked-bar-wrap");
@@ -763,7 +746,6 @@ function renderAffordabilityShareBarPage() {
         .attr("transform", `translate(${margin.left},0)`)
         .call(d3.axisLeft(y));
 
-    // Full 100% bar
     svg.selectAll("rect.available-share")
         .data(data)
         .join("rect")
